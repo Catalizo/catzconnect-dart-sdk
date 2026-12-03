@@ -6,6 +6,8 @@
 // codes this app does not know yet (newer servers may add some).
 
 import 'package:catzconnect/catzconnect.dart';
+// package:flutter/material.dart is deprecated from Flutter 3.50 (material_ui).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 /// Texts per warning code. Pass your own map (e.g. from your l10n files)

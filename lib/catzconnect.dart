@@ -6,7 +6,11 @@
 /// - [CatzConnect.calls]: create calls, mint user tokens, read and end calls.
 /// - [CatzCallClient]: the in-app voice and video call client; parse ringing
 ///   pushes with [CatzCalls.incomingFromPush].
-/// - Push: [generateDeviceKeys], [isSealedPush], [openPushPayload].
+/// - Push: [generateDeviceKeys], [isSealedPush], [openPushPayload]; and
+///   [CatzPush] with [catzPushBackgroundHandler] and [CatzPushKeyStore] to
+///   show sealed notifications in every app state (Firebase Messaging and
+///   flutter_local_notifications; on iOS with the Notification Service
+///   Extension in `ios_extension/`).
 /// - Webhooks: [verifyWebhookSignature]; server-side push: [computeUserHash].
 ///
 /// - App keys: [CatzConnect.app] — a key for mobile apps that only works with
@@ -153,3 +157,5 @@ export 'src/devapi.dart'
 
 // ── Device-side end-to-end encrypted push ──
 export 'src/push.dart' show DeviceKeys, PushContent, generateDeviceKeys, isSealedPush, openPushPayload;
+export 'src/push/catz_push.dart' show CatzPush, CatzPushNotificationOptions, CatzPushTap, catzPushBackgroundHandler;
+export 'src/push/key_store.dart' show CatzPushKeyStore;

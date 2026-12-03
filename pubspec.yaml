@@ -1,6 +1,6 @@
 name: catzconnect
 description: "Catz Connect SDK for Flutter: encrypted send for Email, SMS, WhatsApp, Push and Voice, WebRTC voice and video calls, and app keys."
-version: 2.0.0
+version: 2.1.0
 homepage: https://catzconnect.com
 repository: https://github.com/Catalizo/catzconnect-dart-sdk
 
@@ -18,6 +18,12 @@ dependencies:
   # for Android, iOS, macOS, Linux and Windows (sodium_libs is discontinued);
   # on the web it uses sodium.js (`dart run sodium:update_web`).
   sodium: ^4.1.2
+  # Since 2.1.0, for CatzPush (sealed push shown in every app state). The
+  # ranges accept the majors whose APIs CatzPush uses unchanged, so an app
+  # can keep the version it already has.
+  firebase_messaging: ^17.0.0
+  flutter_local_notifications: '>=21.0.0 <24.0.0'
+  flutter_secure_storage: '>=10.0.0 <12.0.0'
 
 dev_dependencies:
   flutter_test:

@@ -1,6 +1,6 @@
 # catzconnect (Flutter)
 
-The [Catz Connect](https://catzconnect.com) SDK for Flutter, version 2.0.0, in
+The [Catz Connect](https://catzconnect.com) SDK for Flutter, version 2.1.0, in
 step with the TypeScript, Go, PHP and Rust SDKs:
 
 - **`send()`** for Email, WhatsApp, Push, SMS and Voice (phone calls), with
@@ -13,6 +13,10 @@ step with the TypeScript, Go, PHP and Rust SDKs:
 - **Push helpers**: `generateDeviceKeys`, `isSealedPush`, `openPushPayload`
   for end-to-end encrypted notifications; `computeUserHash` and
   `verifyWebhookSignature` for your server.
+- **`CatzPush`** (2.1.0): shows end-to-end encrypted notifications in every
+  app state — foreground, background and terminated, Android and iOS (with
+  the Notification Service Extension in `ios_extension/`) — and reports
+  taps. See [Push in every app state](#push-in-every-app-state-210).
 - **App keys** (`CatzConnect.app`): call the API straight from a mobile app
   without the key being usable elsewhere — sessions are issued only after a
   Google Play Integrity (Android) or Apple App Attest (iOS) check. See
@@ -38,7 +42,7 @@ The recommended pattern:
 | Where | What |
 | --- | --- |
 | **Your backend** | `send()` for every channel, `calls.create` / `calls.token` / `calls.get` / `calls.end`, `computeUserHash`, `verifyWebhookSignature`. The API key, `CATZCONNECT_PRIVATE_KEY` and the push identity secret (`pis_…`) live only here. |
-| **The app** | `CatzCallClient` with a short-lived user token your backend minted (`ct1.…`, never contains the API key), `CatzCalls.incomingFromPush`, and the push helpers `generateDeviceKeys` / `isSealedPush` / `openPushPayload`. |
+| **The app** | `CatzCallClient` with a short-lived user token your backend minted (`ct1.…`, never contains the API key), `CatzCalls.incomingFromPush`, `CatzPush` (or the push helpers `generateDeviceKeys` / `isSealedPush` / `openPushPayload`). |
 
 The app asks *your* backend (with your own user authentication) to send the
 OTP or create the call; your backend calls Catz Connect.
@@ -200,7 +204,8 @@ try {
    name, the SHA-256 fingerprint(s), the project number, and upload the
    service-account JSON (stored encrypted, never shown again).
 5. Nothing to add to your app: the plugin brings
-   `com.google.android.play:integrity:1.4.0`. `minSdkVersion` 23 as before.
+   `com.google.android.play:integrity:1.4.0`. `minSdkVersion` 24 (since
+   2.1.0, which the push dependencies need).
 
 Play Integrity verdicts only pass for builds **installed from Google Play**
 (any track, including internal testing). Classic requests count against the
@@ -226,8 +231,9 @@ request.
    environment. Development-signed builds attest in the development
    environment unless the entitlement says `production`; TestFlight and App
    Store builds use production. A mismatch fails with `wrong_environment`.
-3. `ios/Podfile`: `platform :ios, '13.0'` still works (the plugin builds for
-   iOS 13; App Attest itself needs **iOS 14** and is checked at run time).
+3. `ios/Podfile`: `platform :ios, '15.0'` (since 2.1.0: Firebase Messaging
+   17 needs it; the plugin itself builds for iOS 13, and App Attest needs
+   **iOS 14**, checked at run time).
    CocoaPods and Swift Package Manager are both supported.
 
 App Attest is not available in the Simulator and in most app extensions.
@@ -288,7 +294,7 @@ that embeds a server key to an app key:
 
 ```yaml
 dependencies:
-  catzconnect: ^2.0.0
+  catzconnect: ^2.1.0
 ```
 
 ```sh
@@ -297,7 +303,12 @@ flutter pub get
 
 Requirements: Dart 3.13+ and Flutter 3.47+ (needed by `sodium` 4.x).
 Dependencies: `sodium` (^4.1.2, builds and bundles libsodium through its
-build hooks), `flutter_webrtc` (^1.0.0) and `web_socket_channel` (^3.0.0). The package re-exports the WebRTC types you
+build hooks), `flutter_webrtc` (^1.0.0) and `web_socket_channel` (^3.0.0);
+since 2.1.0, for `CatzPush`, also `firebase_messaging` (^17.0.0),
+`flutter_local_notifications` (>=21 <24) and `flutter_secure_storage`
+(>=10 <12). These raise the app minimums to **Android minSdk 24** and **iOS
+15** (Firebase Messaging 17); flutter_local_notifications also needs core
+library desugaring on Android (see [Android setup (push)](#android-setup-push)). The package re-exports the WebRTC types you
 need for rendering (`MediaStream`, `RTCVideoRenderer`, `RTCVideoView`,
 `RTCVideoViewObjectFit`). Since 2.0.0 the package is a Flutter plugin (for
 app keys): Android adds `com.google.android.play:integrity`, iOS links
@@ -331,6 +342,9 @@ Future<void> main() async {
 
 App keys (`CatzConnect.app`) work on Android and iOS only; elsewhere they
 throw a `CatzAttestationException` with reason `unsupported_platform`.
+`CatzPush` (sealed push in every app state) works on Android and iOS; on
+other platforms `CatzPush.init` throws an `UnsupportedError` (use
+`openPushPayload` there).
 
 ### libsodium
 
@@ -377,8 +391,8 @@ this against vectors produced by the TypeScript SDK.
 ```
 
 `INTERNET` is also what `send()` needs. `android/app/build.gradle`: set
-`minSdkVersion 23` (or higher) and Java 8+ compile options, as
-`flutter_webrtc` requires.
+`minSdkVersion 24` (or higher; 2.1.0's push dependencies need 24) and Java
+8+ compile options, as `flutter_webrtc` requires.
 
 On Android 6+ the user must also grant camera and microphone permission at
 runtime. `getUserMedia` asks for it the first time. If you use a permission
@@ -405,7 +419,8 @@ start that service for you.
 </array>
 ```
 
-In `ios/Podfile`, use `platform :ios, '13.0'` or higher.
+In `ios/Podfile`, use `platform :ios, '15.0'` or higher (Firebase Messaging
+17, a dependency since 2.1.0).
 
 Not included: **CallKit and PushKit (VoIP push)**. Without them iOS shows
 a ringing call only as a normal notification, and the app has to be opened
@@ -953,6 +968,205 @@ another key (for example after a reinstall that generated new keys without
 telling your backend). `DeviceKeys.toJson()` / `DeviceKeys.fromJson()` help
 you store the pair.
 
+These are the building blocks. `CatzPush` (next section) does all of it —
+key storage, foreground, background, terminated and taps — on Android and
+iOS.
+
+## Push in every app state (2.1.0)
+
+`CatzPush` opens sealed (end-to-end encrypted) notifications and shows
+them whether the app is in the foreground, in the background or not running,
+and reports taps. It stores the device keys for you (`CatzPushKeyStore`).
+On iOS the background and terminated states need the Notification Service
+Extension shipped in `ios_extension/` (below).
+
+### What the server sends
+
+A push sent with a `deviceKey` (or to a user whose devices registered a
+`device_key`) is sealed with libsodium's `crypto_box_seal` to that device's
+X25519 public key. The box holds the JSON
+`{"title", "body", "data", "image", "link"}`; nothing readable travels
+beside it except the message id.
+
+| Platform | FCM message | Who shows it |
+| --- | --- | --- |
+| Android (and web) | **data only**, high priority: `{"catz_v": "1", "catz_sealed": "<base64>", "catz_id": "<uuid>"}`. The system shows nothing by itself. | The app: `CatzPush` in the foreground, `catzPushBackgroundHandler` in the background and when terminated. |
+| iOS | an **alert** whose only text is the push project's neutral *fallback title*, with `mutable-content: 1` and the same data keys. | The Notification Service Extension replaces the content before iOS shows it (every app state). In the foreground `CatzPush` shows it. Without the extension the user sees the fallback title, never the content. |
+
+| App state | Android | iOS |
+| --- | --- | --- |
+| Foreground | `FirebaseMessaging.onMessage` → `CatzPush` opens it and shows a local notification (flutter_local_notifications) | the same (Firebase Messaging's default foreground presentation shows nothing, so there is no duplicate) |
+| Background | `catzPushBackgroundHandler` in Firebase Messaging's background isolate | the extension |
+| Terminated | `catzPushBackgroundHandler` (Android starts the app's background isolate for a high-priority data message; an app the user *force-stopped* gets nothing until it is opened again) | the extension |
+| Tap | flutter_local_notifications → `onTap` / `CatzPush.taps` (`CatzPushTap.launchedApp` when it started the app) | notifications `CatzPush` showed: as on Android; notifications the extension showed: `onMessageOpenedApp` / `getInitialMessage` → `onTap` |
+
+Messages that are not Catz Connect sealed pushes (your own, call ringing)
+are ignored by `CatzPush` and the background handler, so you can keep your
+own handlers.
+
+### Dart
+
+```yaml
+dependencies:
+  catzconnect: ^2.1.0
+  firebase_core: ^5.0.0   # Firebase.initializeApp
+```
+
+```dart
+import 'package:catzconnect/catzconnect.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(); // or options: DefaultFirebaseOptions.currentPlatform
+  FirebaseMessaging.onBackgroundMessage(catzPushBackgroundHandler);
+
+  final DeviceKeys keys = await CatzPush.init(
+    // iOS: the keychain access group shared with the extension.
+    keyStore: const CatzPushKeyStore(iosAccessGroup: 'group.com.example.app'),
+    options: const CatzPushNotificationOptions(
+      androidChannelName: 'Messages',
+      androidSmallIcon: '@drawable/ic_notification', // default: @mipmap/ic_launcher
+    ),
+    onTap: (CatzPushTap tap) {
+      // tap.link, tap.data, tap.messageId (catz_id), tap.launchedApp
+    },
+  );
+  await CatzPush.requestPermission(); // iOS, Android 13+
+
+  // Register the FCM token with this device's public key, e.g.
+  // catz.pushDevices.register(publishableKey: …, token: fcmToken,
+  //   platform: 'android' | 'ios', deviceKey: keys.publicKey)
+  runApp(const MyApp());
+}
+```
+
+- `CatzPush.init` loads the keys from the key store, or generates and stores
+  a pair on first run (`keys:` to bring your own; they are stored too). It
+  saves the key store and notification options on the device, so the
+  background handler needs nothing but
+  `FirebaseMessaging.onBackgroundMessage(catzPushBackgroundHandler)`.
+- Your own background handler instead? Call
+  `if (await CatzPush.handleBackground(message)) return;` first; it must be a
+  top-level function annotated `@pragma('vm:entry-point')`.
+- Your own `onMessage` routing? Pass
+  `CatzPushNotificationOptions(showInForeground: false)` and call
+  `CatzPush.show(message.data)` for messages where
+  `CatzPush.isCatzMessage(message.data)`.
+- Already using flutter_local_notifications? It has one tap callback: pass
+  `initializeLocalNotifications: false`, initialise it yourself and call
+  `CatzPush.handleNotificationResponse(response)` from your callback (and with
+  `launchedApp: true` for `getNotificationAppLaunchDetails()`).
+- Images: the `image` URL is downloaded (https only, 1 MiB and 8 s by
+  default: `maxImageBytes`, `imageTimeout`) and shown as a big picture
+  (Android) or attachment (iOS, JPEG / PNG / GIF). If the download fails the
+  notification is shown without it.
+- A message sealed for another key (for example after a reinstall that made
+  new keys without telling your backend) is not shown; register the current
+  `keys.publicKey` whenever the FCM token may have changed.
+- Logout: `await const CatzPushKeyStore(…).delete()` and unregister the token.
+
+#### CatzPushKeyStore
+
+| | |
+| --- | --- |
+| Storage | flutter_secure_storage: iOS keychain, Android Keystore-encrypted storage |
+| iOS keychain item | `kSecClassGenericPassword`, `kSecAttrService` = `iosService` (default `catzconnect.push`), `kSecAttrAccount` = `key` (default `catz_push_device_keys`), `kSecAttrAccessGroup` = `iosAccessGroup`, `kSecAttrAccessible` = after first unlock, this device only |
+| Value | UTF-8 JSON `{"publicKey":"<base64>","privateKey":"<base64>"}` (standard, padded base64; 32 bytes each) |
+| API | `load()`, `save(keys)`, `delete()`, `loadOrCreate()` |
+
+Keychain items survive an app reinstall on iOS (so do the keys); on Android a
+reinstall generates a new pair.
+
+### Android setup (push)
+
+1. Firebase in the app (`google-services.json`, e.g. `flutterfire configure`).
+2. `android/app/build.gradle.kts`: `minSdk = 24`, the `compileSdk`
+   flutter_local_notifications needs (37 for 23.x; pin
+   `flutter_local_notifications: ^22.3.3` in your app for 36), and core
+   library desugaring, which flutter_local_notifications requires:
+
+   ```kotlin
+   android {
+       compileOptions {
+           isCoreLibraryDesugaringEnabled = true
+       }
+   }
+   dependencies {
+       coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+   }
+   ```
+
+3. Optional: a white-on-transparent status bar icon in
+   `android/app/src/main/res/drawable/ic_notification.png` and
+   `androidSmallIcon: '@drawable/ic_notification'`. If you shrink resources,
+   keep it (`res/raw/keep.xml`).
+
+The channel (`catz_push`, "Notifications", high importance by default) is
+created on first use. Some vendors' battery savers delay data messages to
+apps the user rarely opens; there is nothing the app can do about that.
+
+### iOS setup (push: Notification Service Extension)
+
+1. Firebase in the app (`GoogleService-Info.plist`), the APNs key uploaded in
+   the Firebase console, and the **Push Notifications** capability on the
+   Runner target. iOS 15 or later (Firebase Messaging 17).
+2. `ios/Runner/AppDelegate.swift`, in `application(_:didFinishLaunchingWithOptions:)`
+   (flutter_local_notifications needs it for foreground notifications and
+   taps):
+
+   ```swift
+   UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+   ```
+
+3. Xcode → File → New → Target → **Notification Service Extension**, named
+   e.g. `NotificationService` (Swift; deployment target iOS 13 or later, at
+   most the app's). Don't activate its scheme if asked.
+4. Add the extension code, either
+   - **copy** `CatzSealedBox.swift` and `CatzNotificationService.swift` from
+     this package's `ios_extension/Sources/CatzNotificationService/`
+     (the package's folder is the `rootUri` of `catzconnect` in your app's
+     `.dart_tool/package_config.json`, usually
+     `~/.pub-cache/hosted/pub.dev/catzconnect-2.1.0/`) into the extension
+     target, or
+   - add `ios_extension/` as a **local Swift package** (File → Add Package
+     Dependencies → Add Local…) and link `CatzNotificationService` to the
+     extension target, then `import CatzNotificationService`.
+5. Replace the generated `NotificationService.swift` with:
+
+   ```swift
+   import UserNotifications
+   // import CatzNotificationService   // only with the Swift package
+
+   class NotificationService: CatzNotificationService {}
+   ```
+
+6. **Share the keychain**: add the **App Groups** capability to *both* the
+   Runner and the extension, with the same group (e.g.
+   `group.com.example.app`). (A **Keychain Sharing** group works too; then
+   use its full name with the team prefix, `ABCDE12345.com.example.shared`.)
+7. In the extension's `Info.plist` add
+   `CatzPushKeychainAccessGroup` = `group.com.example.app` (optional:
+   `CatzPushKeychainService`, `CatzPushKeychainAccount` when you changed
+   `iosService` / `key`).
+8. In Dart: `CatzPushKeyStore(iosAccessGroup: 'group.com.example.app')`.
+9. No Podfile change: the extension has no dependencies. If Xcode reports
+   *Cycle inside Runner*, move the Runner target's **Embed Foundation
+   Extensions** build phase above **Run Script** (Thin Binary).
+
+The extension opens the box with CryptoKit's X25519 plus BLAKE2b, HSalsa20 /
+XSalsa20 and Poly1305 implemented in Swift (`CatzSealedBox`, tested against
+the server's fixture and the RFC / NaCl vectors: `swift test` in
+`ios_extension/` on a Mac). It sets the title, body and image attachment,
+adds `catz_link` to `userInfo`, and keeps the fallback title on any failure
+(no keys yet, a key for another install, the device not unlocked since it
+started, the 30 s time limit).
+
+Don't set `FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(alert: true)`
+for these pushes: iOS would then also show the extension's copy in the
+foreground, next to the one `CatzPush` shows.
+
 ## Server-side helpers
 
 These are pure Dart and synchronous; use them on your Dart backend (or any
@@ -994,7 +1208,10 @@ banner with friendly, localisable texts (`example/lib/call_warnings.dart`). The 
 (`--dart-define=CATZ_APP_KEY=… CATZ_APP_PRIVATE_KEY=… CATZ_SERVER_PUBLIC_KEY=…`,
 plus `CATZ_DEBUG_TOKEN=…` on emulators). `example/lib/server_api_examples.dart`
 shows `send()` on every channel, the calls API, the push helpers and the
-server-side helpers. The repository holds only `lib/` and `pubspec.yaml`,
+server-side helpers. `example/lib/push_example.dart` is a separate entry
+point for `CatzPush` (`flutter run -t lib/push_example.dart
+--dart-define=CATZ_PUBLISHABLE_KEY=… --dart-define=CATZ_KEYCHAIN_GROUP=…`;
+needs Firebase and, on iOS, the extension). The repository holds only `lib/` and `pubspec.yaml`,
 so generate the platform folders once:
 
 ```sh

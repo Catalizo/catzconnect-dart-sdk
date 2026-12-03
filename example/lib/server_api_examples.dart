@@ -153,7 +153,9 @@ Future<void> errors() async {
   }
 }
 
-/// In the app that receives notifications.
+/// In the app that receives notifications, by hand. `CatzPush`
+/// (push_example.dart) does all of this, stores the keys and shows the
+/// notification in every app state.
 Future<void> pushOnDevice(Map<String, dynamic> fcmData) async {
   final DeviceKeys keys = await generateDeviceKeys(); // once; keep privateKey in secure storage
   print('send ${keys.publicKey} to your backend with the FCM token');

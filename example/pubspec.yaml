@@ -1,7 +1,7 @@
 name: catzconnect_example
-description: Minimal Catz Connect app (calls, plus server-API and push snippets).
+description: Minimal Catz Connect app (calls, plus server-API snippets and sealed push with CatzPush).
 publish_to: 'none'
-version: 2.0.0
+version: 2.1.0
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -12,6 +12,9 @@ dependencies:
     sdk: flutter
   catzconnect:
     path: ../
+  # push_example.dart (CatzPush): Firebase in the app.
+  firebase_core: ^5.0.0
+  firebase_messaging: ^17.0.0
 
 dev_dependencies:
   flutter_test:

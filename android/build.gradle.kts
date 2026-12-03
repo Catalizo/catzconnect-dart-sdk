@@ -7,7 +7,7 @@
 // what `flutter create` writes, and then KGP is applied here).
 
 group = "com.catzconnect.sdk"
-version = "2.0.0"
+version = "2.1.0"
 
 buildscript {
     val kotlinVersion = "2.2.0"

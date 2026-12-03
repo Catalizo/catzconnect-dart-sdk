@@ -5,7 +5,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'catzconnect'
-  s.version          = '2.0.0'
+  s.version          = '2.1.0'
   s.summary          = 'Catz Connect SDK for Flutter: App Attest for app keys.'
   s.description      = <<-DESC
 The native part of the Catz Connect Flutter SDK: Apple App Attest

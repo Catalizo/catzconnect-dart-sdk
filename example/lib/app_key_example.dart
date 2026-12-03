@@ -14,6 +14,8 @@
 
 import 'package:catzconnect/catzconnect.dart';
 import 'package:flutter/foundation.dart';
+// package:flutter/material.dart is deprecated from Flutter 3.50 (material_ui).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 /// One client for the whole app (the session is cached inside it).

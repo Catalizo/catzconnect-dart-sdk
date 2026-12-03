@@ -7,10 +7,14 @@
 // video paused, …) show as a dismissible banner (call_warnings.dart).
 // The chat button opens in-call chat (call_chat.dart); the wave button sends
 // an app-defined data message (`sendData`) the other participants log.
+// Sealed (end-to-end encrypted) push with CatzPush has its own entry point:
+// `flutter run -t lib/push_example.dart` (needs Firebase in the app).
 
 import 'dart:async';
 
 import 'package:catzconnect/catzconnect.dart';
+// package:flutter/material.dart is deprecated from Flutter 3.50 (material_ui).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'app_key_example.dart';

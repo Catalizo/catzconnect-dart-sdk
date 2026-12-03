@@ -1,3 +1,16 @@
+## 2.1.0 — 2026-12-03
+
+**Sealed (end-to-end encrypted) push shown in every app state.** The API is additive: nothing existing changes (but see the new dependencies below).
+
+- `CatzPush`: `init({keys, keyStore, options, onTap, initializeLocalNotifications})` returns this device's `DeviceKeys` (loaded, or generated and stored on first run); shows sealed notifications that arrive in the foreground (`FirebaseMessaging.onMessage`) and reports taps — on notifications it showed (flutter_local_notifications, including the one that launched the app) and on iOS notifications the extension showed (`onMessageOpenedApp`, `getInitialMessage`) — as `CatzPushTap {link, data, messageId, launchedApp}` to `onTap` and `CatzPush.taps`. Also `requestPermission()`, `show(data)`, `handleBackground(message)`, `handleBackgroundData(data)`, `handleNotificationResponse(response)`, `isCatzMessage(data)`, `launchTap`, `keys`, `dispose()`.
+- `catzPushBackgroundHandler`: a top-level `@pragma('vm:entry-point')` handler for `FirebaseMessaging.onBackgroundMessage` that opens and shows sealed pushes in the background and when the app is terminated (Android). It reads the key store and options `CatzPush.init` saved, so nothing else is needed. Other messages are ignored, so apps can chain their own handlers.
+- `CatzPushKeyStore`: `load`, `save`, `delete`, `loadOrCreate` for the keypair in flutter_secure_storage. On iOS the item is a generic-password keychain item (`kSecAttrService` `catzconnect.push`, `kSecAttrAccount` `catz_push_device_keys`, JSON `{"publicKey","privateKey"}`, after-first-unlock / this device only) in a keychain access group shared with the Notification Service Extension (`iosAccessGroup`).
+- `CatzPushNotificationOptions`: Android channel id / name / description / importance, small icon, images (https only, size and time limits; big picture on Android, attachment on iOS), foreground display.
+- `ios_extension/`: a Notification Service Extension (`CatzNotificationService`, subclass it) that opens the sealed box before iOS shows it, in every app state, with a Swift `crypto_box_seal_open` (`CatzSealedBox`: CryptoKit X25519 + BLAKE2b, HSalsa20/XSalsa20, Poly1305, with tests against the server's fixture and the RFC / NaCl vectors). Usable as a local Swift package or by copying two files. Falls back to the push project's fallback title on any failure.
+- Example: `example/lib/push_example.dart`.
+
+**New dependencies** (for `CatzPush`; every app now gets them): `firebase_messaging` ^17.0.0, `flutter_local_notifications` >=21.0.0 <24.0.0, `flutter_secure_storage` >=10.0.0 <12.0.0. They raise the minimums to Android minSdk 24 and iOS 15 (Firebase Messaging 17), and flutter_local_notifications needs core library desugaring and its `compileSdk` (37 for 23.x, 36 for 21–22) in the app's Android build. See the README, *Push in every app state*.
+
 ## 2.0.0 — 2026-10-22
 
 The first release since 1.5.0. It collects the entries below that were never published separately (1.11.0, 1.10.0, 1.9.0, 1.8.0, 1.7.0, 1.6.0); read them for the details. Every Catz Connect SDK (TypeScript, Go, PHP, Rust, Dart/Flutter) is released as 2.0.0 together.

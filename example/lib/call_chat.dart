@@ -7,6 +7,8 @@
 import 'dart:async';
 
 import 'package:catzconnect/catzconnect.dart';
+// package:flutter/material.dart is deprecated from Flutter 3.50 (material_ui).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 /// One line in the chat.
